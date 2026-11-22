@@ -9,6 +9,8 @@ export interface LoadedPdf extends PdfInput {
 }
 
 const LARGE_FILE = 100 * 1024 * 1024;
+// shortcut: the browser needs roughly 5x the file size in memory; measured 2.6 GB peak for a 520 MB file. Warn instead of streaming.
+const HUGE_FILE = 300 * 1024 * 1024;
 
 /** Page header used by every tool screen. */
 export function toolHeader(title: string, lead: string): HTMLElement[] {
@@ -35,7 +37,7 @@ export function singlePdfPicker(id: string, onLoad: (pdf: LoadedPdf) => void, on
       info.replaceChildren(
         h('span', { class: 'file-main' },
           h('span', { class: 'file-name' }, file.name),
-          h('span', { class: 'file-meta' }, `${pages} page${pages === 1 ? '' : 's'} · ${formatBytes(file.size)}${file.size > LARGE_FILE ? ' · large file, this may be slow' : ''}`),
+          h('span', { class: 'file-meta' }, `${pages} page${pages === 1 ? '' : 's'} · ${formatBytes(file.size)}${file.size > HUGE_FILE ? ' · very large: needs several GB of free memory and will probably fail on a phone. Use a computer, or split the file first.' : file.size > LARGE_FILE ? ' · large file, this may be slow' : ''}`),
         ),
         h('button', { type: 'button', class: 'btn', onClick: () => { drop.hidden = false; info.hidden = true; onClear(); } }, 'Choose another'),
       );
