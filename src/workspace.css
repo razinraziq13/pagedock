@@ -147,3 +147,5 @@
   .pm-layout-rail .pm-ops .icon-btn { height: 40px; }
   .pm-layout-rail .pm-select .btn { min-height: 40px; }
 }
+
+.thumb-plain { width: 72px; height: 92px; display: grid; place-items: center; background: #fff; border: 1px solid var(--border); border-radius: 6px; font-weight: 700; color: var(--violet-dark); }

@@ -166,6 +166,7 @@ export function outputPreview(bytes: Uint8Array, max = 24, keepOthers = false): 
   const strip = document.createElement('ol');
   strip.className = 'out-preview';
   strip.setAttribute('aria-label', 'Preview of the result');
+  if (bytes.length > NO_THUMBS_ABOVE) { strip.textContent = 'Preview skipped: the result is very large.'; return strip; }
   if (!keepOthers) outputs.splice(0).forEach((p) => p.destroy());
   openPreview(bytes).then((p) => {
     outputs.push(p);
@@ -186,4 +187,24 @@ export function outputPreview(bytes: Uint8Array, max = 24, keepOthers = false): 
     }
   }).catch(() => { strip.textContent = 'Preview not available for this file.'; });
   return strip;
+}
+
+/** Above this size, page thumbnails are skipped: the previewer needs a second copy of the file and decodes whole scans. */
+export const NO_THUMBS_ABOVE = 300 * 1024 * 1024;
+
+/**
+ * Previewer for page-picking screens that must still work when previews cannot be made:
+ * plain numbered page cards instead of thumbnails (very large file, or pdf.js ran out of memory).
+ */
+export async function openPreviewOrPlain(bytes: Uint8Array, pageCount: number): Promise<{ preview: Previewer; plain: boolean }> {
+  if (bytes.length <= NO_THUMBS_ABOVE) {
+    try { return { preview: await openPreview(bytes), plain: false }; } catch { /* fall through to plain cards */ }
+  }
+  const no = () => Promise.reject(new Error('Previews are off for this file.'));
+  const preview: Previewer = {
+    pageCount,
+    thumb(index) { const d = document.createElement('div'); d.className = 'thumb-plain'; d.textContent = String(index + 1); return d; },
+    pageSize: no, render: no, textItems: () => Promise.resolve([]), destroy() {},
+  };
+  return { preview, plain: true };
 }

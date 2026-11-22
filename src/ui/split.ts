@@ -1,7 +1,7 @@
 import { extractPages, formatPageList, groupsFromCuts, splitAtCuts, zipFiles } from '../core/pages';
 import { announce, h } from './dom';
 import { errorPanel, pdfResultPanel, resultPanel, singlePdfPicker, toolHeader, withBusy, type LoadedPdf } from './common';
-import { openPreview, outputPreview, type Previewer } from './thumbs';
+import { openPreviewOrPlain, outputPreview, type Previewer } from './thumbs';
 import { pageManager, type PageManager } from './pagemanager';
 
 type Mode = 'extract' | 'cuts';
@@ -23,13 +23,14 @@ export function renderSplit(root: HTMLElement) {
       m === 'extract' ? 'Extract pages' : 'Split by boundaries'),
   );
   const modeHelp = h('p', { class: 'hint' });
+  const plainNote = h('p', { class: 'hint warn', hidden: true }, 'Page pictures are turned off to save memory (very large file). Choose pages by number.');
   const slot = h('div', { class: 'pm-slot' });
   const plan = h('div', { class: 'split-plan', 'aria-live': 'polite' });
   const runBtn = h('button', { type: 'button', class: 'btn primary big' }, 'Split PDF');
   const result = h('div', { class: 'result' });
   const settings = h('div', { class: 'settings', hidden: true },
     h('div', { class: 'chips left', role: 'group', 'aria-label': 'Split mode' }, ...modeBtns),
-    modeHelp, slot, plan, runBtn,
+    modeHelp, plainNote, slot, plan, runBtn,
   );
 
   function setMode(m: Mode) {
@@ -81,7 +82,7 @@ export function renderSplit(root: HTMLElement) {
           const outs = await splitAtCuts(pdf, pm.cuts());
           const zip = zipFiles(outs);
           const panel = resultPanel('Your files are ready', `${outs.length} PDFs in a .zip`, zip, `${pdf.name.replace(/\.pdf$/i, '')}-split.zip`, 'application/zip');
-          panel.querySelector('.save-row')?.before(h('div', { class: 'split-previews' }, ...outs.map((o, i) => h('div', { class: 'split-preview' }, h('p', { class: 'field-label' }, `File ${i + 1}: ${o.name}`), outputPreview(o.bytes, 8, i > 0)))));
+          panel.querySelector('.save-row')?.before(h('div', { class: 'split-previews' }, ...outs.slice(0, 5).map((o, i) => h('div', { class: 'split-preview' }, h('p', { class: 'field-label' }, `File ${i + 1}: ${o.name}`), outputPreview(o.bytes, 8, i > 0))), outs.length > 5 ? h('p', { class: 'hint' }, `Previews of the first 5 of ${outs.length} files shown.`) : null));
           result.append(panel);
         }
         announce('Split result is ready to download.');
@@ -97,7 +98,9 @@ export function renderSplit(root: HTMLElement) {
       singlePdfPicker('split-file', async (p) => {
         pdf = p;
         preview?.destroy();
-        preview = await openPreview(p.bytes);
+        const o = await openPreviewOrPlain(p.bytes, p.pages);
+        preview = o.preview;
+        plainNote.hidden = !o.plain;
         settings.hidden = false;
         setMode(mode);
       }, () => { pdf = null; pm = null; preview?.destroy(); preview = null; settings.hidden = true; slot.replaceChildren(); result.replaceChildren(); }),

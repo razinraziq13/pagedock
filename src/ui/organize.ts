@@ -1,7 +1,7 @@
 import { extractPages, organizePdf } from '../core/pages';
 import { announce, h } from './dom';
 import { errorPanel, pdfResultPanel, singlePdfPicker, toolHeader, withBusy, type LoadedPdf } from './common';
-import { openPreview, type Previewer } from './thumbs';
+import { openPreviewOrPlain, type Previewer } from './thumbs';
 import { pageManager, type PageManager } from './pagemanager';
 
 export function renderOrganize(root: HTMLElement) {
@@ -10,11 +10,13 @@ export function renderOrganize(root: HTMLElement) {
   let pm: PageManager | null = null;
 
   const slot = h('div', { class: 'pm-slot' });
+  const plainNote = h('p', { class: 'hint warn', hidden: true }, 'Page pictures are turned off to save memory (very large file). Pages show as numbers.');
   const runBtn = h('button', { type: 'button', class: 'btn primary big' }, 'Save organized PDF');
   const extractBtn = h('button', { type: 'button', class: 'btn big' }, 'Extract selected pages');
   const result = h('div', { class: 'result' });
   const settings = h('div', { class: 'settings', hidden: true },
     h('p', { class: 'hint' }, 'Tap the tick on a page to select it (Shift-click selects a run of pages), or type pages such as 1-3, 5. Then rotate, move or delete the selection. On a computer you can also drag pages to a new place.'),
+    plainNote,
     slot,
     h('div', { class: 'row' }, runBtn, extractBtn),
   );
@@ -64,7 +66,9 @@ export function renderOrganize(root: HTMLElement) {
       singlePdfPicker('organize-file', async (p) => {
         pdf = p;
         preview?.destroy();
-        preview = await openPreview(p.bytes);
+        const o = await openPreviewOrPlain(p.bytes, p.pages);
+        preview = o.preview;
+        plainNote.hidden = !o.plain;
         pm = pageManager({ preview, pageCount: p.pages, mode: 'organize', onChange: refresh });
         slot.replaceChildren(pm.el);
         settings.hidden = false;
